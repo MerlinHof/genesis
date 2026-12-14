@@ -25,7 +25,7 @@ GENESIS gives a few hundred randomly wired organisms a body, a world, and the ab
 | Heredity | Asexual, local births transfer existing parental energy and biomass. Genes encode body traits, recurrent wiring, activation functions, response timing, and plasticity. Mutation changes inherited genes and can add, remove, or duplicate circuitry. Lifetime synaptic changes are individual. |
 | Selection | Metabolism, movement, neural activity, and physical actions consume energy. Food acquisition, injuries, temperature, and competition affect survival and reproduction. There is no global creature cap or reseeding policy. |
 
-The default experiment starts with 500 organisms, eight hidden neurons each, a 5% per-gene mutation probability, and 45% initial food abundance in a 2,048-square world. In a reference 9,000-tick run it produced 938 births and reached generation 11. Contact, bonding, and signal activity are measured directly. Their presence alone does not establish hunting, construction, or communication.
+The browser opens a 4,096 × 4,096 archipelago with 500 founders spread across four islands, eight hidden neurons each, a 5% per-gene mutation probability, and 35% initial food abundance. Plant patches are 18% sparser and regrow 22% more slowly than in classic terrain, all else being equal. Deep water slows movement and long crossings use energy. Shallower banks give organisms shorter routes between islands without blocking other routes. The classic river valley is still selectable and existing worlds can still be imported. Contact, bonding, and signal activity are measured directly. Their presence alone does not establish hunting, construction, or communication.
 
 ## Run locally
 
@@ -39,11 +39,11 @@ Open [localhost:8000](http://localhost:8000). For headless experiments and tests
 
 ```sh
 npm test
-node experiment.js --seed=GENESIS-01 --ticks=9000 --save=experiment.json
+node experiment.js --terrain=archipelago --ticks=9000 --save=experiment.json
 node experiment.js --load=experiment.json --ticks=6000 --save=continued.json
 ```
 
-The headless runner also accepts `--size`, `--population`, `--hidden`, `--mutation`, and `--food`. Mutation and food are fractions in the CLI. Seeds and checkpoints are reproducible for the same engine version and runtime.
+The headless runner also accepts `--size`, `--population`, `--hidden`, `--mutation`, and `--food`. Mutation and food are fractions in the CLI. Use `--terrain=archipelago` for the same preset as the browser or omit it for the original river valley. Seeds and checkpoints are reproducible for the same engine version and runtime.
 
 ## Architecture and scope
 

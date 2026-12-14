@@ -1,6 +1,11 @@
 import {RAYS, INPUTS, OUTPUTS, BODY, clamp, founder, inherit, think} from './brain.js';
 
-export const DEFAULT = {seed:'GENESIS-01', size:2048, population:500, hidden:8, mutation:.05, food:.45};
+export const DEFAULT = {seed:'GENESIS-01', size:2048, population:500, hidden:8, mutation:.05, food:.45, terrain:'classic'};
+export const ARCHIPELAGO = {...DEFAULT,seed:'GENESIS-ISLANDS',size:4096,food:.35,terrain:'archipelago'};
+const ISLANDS = [[.25,.25,.225,.213],[.74,.26,.220,.213],[.25,.74,.217,.227],[.74,.75,.223,.207]];
+const BANKS = [[0,1],[0,2],[1,3],[2,3]];
+const PLANT_DENSITY = .82;
+const PLANT_REGEN = .78;
 export const HZ = 20;
 export const DAY = 600;
 const TAU = Math.PI*2;
@@ -13,15 +18,16 @@ const lerp = (a,b,t) => a+(b-a)*t;
 const positive = (activity,i) => Math.max(0,activity[INPUTS+i]);
 
 export function configuration(input={}) {
+  const defaults=input.terrain==='archipelago'?ARCHIPELAGO:DEFAULT;
   const number = (name,a,b) => {
-    const x = Number(input[name] ?? DEFAULT[name]);
-    return clamp(Number.isFinite(x) ? x : DEFAULT[name],a,b);
+    const x = Number(input[name] ?? defaults[name]);
+    return clamp(Number.isFinite(x) ? x : defaults[name],a,b);
   };
   return {
-    seed:String(input.seed || DEFAULT.seed).slice(0,80),
-    size:[1024,2048,4096].includes(Number(input.size)) ? Number(input.size) : DEFAULT.size,
+    seed:String(input.seed || defaults.seed).slice(0,80),
+    size:[1024,2048,4096].includes(Number(input.size)) ? Number(input.size) : defaults.size,
     population:Math.round(number('population',0,2000)), hidden:Math.round(number('hidden',0,24)),
-    mutation:number('mutation',.005,.25), food:number('food',0,1),
+    mutation:number('mutation',.005,.25), food:number('food',0,1), terrain:defaults.terrain,
   };
 }
 class SpatialGrid {
@@ -69,25 +75,60 @@ export class World {
     this.rayX=new Float64Array(RAYS); this.rayY=new Float64Array(RAYS);
     this.terrain=this.makeTerrain();
     const scale=this.size/2048;
-    for (let i=0;i<Math.round(2650*scale**2);i++) {
+    const islands=this.config.terrain==='archipelago';
+    for (let i=0;i<Math.round(2650*scale**2*(islands?PLANT_DENSITY:1));i++) {
       const x=this.random()*this.size, y=this.random()*this.size;
       const t=this.cell(x,y);
       const kind=t.fert>.56 ? 0 : 1;
-      if (t.wet<.65 && this.random()< .33+t.fert*.67) {
+      if (t.wet<.65 && (!islands || t.island) && this.random()< .33+t.fert*.67) {
         const cap=(kind===0 ? 21:29)*(.65+t.fert);
         this.plants.push({kind,x,y,r:5+this.random()*7,e:cap*this.config.food*(.2+this.random()*1.35),cap,c:COLORS[kind]});
       }
     }
     for (let i=0;i<Math.round(148*scale**2);i++) {
       const x=this.random()*this.size, y=this.random()*this.size;
-      if(this.cell(x,y).wet<.72) this.stones.push(this.object(2,x,y,5+this.random()*9,0));
+      if(islands ? this.cell(x,y).island : this.cell(x,y).wet<.72) this.stones.push(this.object(2,x,y,5+this.random()*9,0));
     }
     for (let i=0;i<this.config.population;i++) {
-      const x=this.random()*(this.size-30)+15, y=this.random()*(this.size-30)+15;
+      const [x,y]=islands?this.islandSpawn(i%ISLANDS.length):
+        [this.random()*(this.size-30)+15,this.random()*(this.size-30)+15];
       const genome=founder(this.random,this.config);
       this.spawn(x,y,genome,null,[],genome.body.storage*(.48+this.random()*.42));
     }
     this.sample();
+  }
+
+  islandSpawn(index) {
+    const [cx,cy,rx,ry]=ISLANDS[index];
+    const radius=.83*Math.sqrt(this.random());
+    const angle=this.random()*TAU;
+    return [(cx+radius*rx*Math.cos(angle))*this.size,(cy+radius*ry*Math.sin(angle))*this.size];
+  }
+
+  islandTile(x,y,noise) {
+    const coast=(noise(x,y,1)-.5)*.24+(noise(x,y,2)-.5)*.12;
+    let score=-Infinity, island=0;
+    for(let i=0;i<ISLANDS.length;i++){
+      const [cx,cy,rx,ry]=ISLANDS[i];
+      const distance=Math.hypot((x-cx)/rx,(y-cy)/ry);
+      if(1-distance>score) {score=1-distance;island=i+1;}
+    }
+    const land=score+coast;
+    let bank=0;
+    for(const [a,b] of BANKS){
+      const [ax,ay]=ISLANDS[a], [bx,by]=ISLANDS[b];
+      const dx=bx-ax,dy=by-ay;
+      const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy));
+      const distance=Math.hypot(x-ax-t*dx,y-ay-t*dy);
+      bank=Math.max(bank,clamp(1-distance/.072));
+    }
+    const height=clamp(.24+land*.53+noise(x,y,2)*.12);
+    const wet=land>=0 ? clamp(.34-land*2.4,0,.34) :
+      clamp(.52-land*4.8-bank*.29,.49,1);
+    // Different patches favour different plant types and regeneration rates.
+    const fert=land>=0 ? clamp(.26+noise(x,y,1)*.43+noise(x,y,3)*.22
+      +(island===1?.06:island===4?-.07:0)+land*.10) : 0;
+    return {height,wet,fert,nutrient:fert*.65,island:land>=0?island:0};
   }
 
   makeTerrain() {
@@ -101,6 +142,7 @@ export class World {
     const cells=[];
     for (let j=0;j<GRID;j++) for(let i=0;i<GRID;i++) {
       const x=i/(GRID-1),y=j/(GRID-1);
+      if(this.config.terrain==='archipelago'){cells.push(this.islandTile(x,y,noise));continue;}
       const ridge=.50 + .14*Math.sin(y*7+1.6) + .075*Math.sin(y*16);
       const height=.50*noise(x,y,0)+.29*noise(x,y,1)+.14*noise(x,y,2)+.07*noise(x,y,3);
       const wet=clamp(1-Math.abs(x-ridge)/(.026+noise(x,y,1)*.025))*.83+clamp((.36-height)*3)*.65;
@@ -351,7 +393,7 @@ export class World {
       }
       if(o.kind===4 && !o.carrier && o.e>2 && this.tick>=o.germinate) {
         const tile=this.cell(o.x,o.y);
-        if(tile.wet<.6 && tile.nutrient>.25 && !this.senseGrid.nearby(o.x,o.y,15,this.candidates).some(p=>p.kind<2&&dist2(p,o)<120)) {
+        if(tile.wet<.6 && (this.config.terrain!=='archipelago'||tile.island) && tile.nutrient>.25 && !this.senseGrid.nearby(o.x,o.y,15,this.candidates).some(p=>p.kind<2&&dist2(p,o)<120)) {
           const kind=o.variant;
           this.plants.push({kind,x:o.x,y:o.y,r:7,e:o.e,c:COLORS[kind],cap:22+tile.fert*14});
           o.dead=true; tile.nutrient-=.08;
@@ -364,11 +406,12 @@ export class World {
   step() {
     this.tick++;
     const [light,season]=this.sun();
+    const regeneration=this.config.terrain==='archipelago'?PLANT_REGEN:1;
     this.objects=new Map([...this.stones,...this.matter].map(o=>[o.id,o]));
     this.senseGrid.clear(); this.contactGrid.clear();
     for(const p of this.plants) {
       const tile=this.cell(p.x,p.y);
-      const growth=(p.kind===0?.066:.050)*light*(p.kind===0?season:1.13-season*.35)*
+      const growth=regeneration*(p.kind===0?.066:.050)*light*(p.kind===0?season:1.13-season*.35)*
         (.36+tile.nutrient)*tile.fert*Math.max(0,1-p.e/p.cap);
       p.e+=growth;
       tile.nutrient=clamp(tile.nutrient+(tile.fert*.62-tile.nutrient)*.00034-growth*.001);
@@ -516,7 +559,7 @@ export class World {
        !Number.isSafeInteger(data.tick)||data.tick<0||!Number.isInteger(data.state)||data.state<1) {
       throw new Error('Choose a valid GENESIS world file (format 1).');
     }
-    const world=new World({...data.config,population:0,food:0});
+    const world=new World({...data.config,size:data.size,population:0,food:0});
     for(const key of ['config','size','tick','epoch','nextId','state','plants','stones','matter','bonds','archive','history','events','recordings','totals','terrain']) world[key]=data[key];
     world.senseGrid=new SpatialGrid(world.size); world.contactGrid=new SpatialGrid(world.size);
     world.creatures=data.creatures.map(a=>{

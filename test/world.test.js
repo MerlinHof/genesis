@@ -63,3 +63,27 @@ test('topology mutations maintain valid synapse references',()=>{
   }
   assert.ok(changed);
 });
+
+test('archipelago starts on four separate islands with passable water between them',()=>{
+  const world=new World({terrain:'archipelago',population:40});
+  assert.equal(world.size,4096);
+  assert.equal(world.config.food,.35);
+  const islandCounts=[0,0,0,0,0];
+  for(const a of world.creatures) islandCounts[world.cell(a.x,a.y).island]++;
+  assert.deepEqual(islandCounts,[0,10,10,10,10]);
+  assert.ok(world.plants.every(p=>world.cell(p.x,p.y).island));
+  assert.equal(world.cell(world.size*.5,world.size*.25).island,0);
+  const organism=world.creatures[0];
+  organism.x=world.size*.40; organism.y=world.size*.25; organism.angle=0;
+  organism.e=organism.genome.body.storage;
+  organism.activity[INPUTS]=1;
+  let enteredWater=false;
+  for(let i=0;i<2000&&world.cell(organism.x,organism.y).island!==2;i++){
+    world.move(organism);
+    enteredWater ||= world.cell(organism.x,organism.y).island===0;
+  }
+  assert.ok(enteredWater);
+  assert.equal(world.cell(organism.x,organism.y).island,2);
+  assert.ok(organism.e>0);
+  assert.equal(World.restore(JSON.parse(JSON.stringify(world.save()))).config.terrain,'archipelago');
+});

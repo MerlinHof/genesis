@@ -1,15 +1,15 @@
-import {DEFAULT,HZ,DAY} from './world.js';
+import {ARCHIPELAGO,DEFAULT,HZ,DAY} from './world.js?v=3';
 import {BODY,INPUTS,OUTPUTS,clamp} from './brain.js';
-import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor,signalTrace} from './render.js?v=2';
+import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor,signalTrace} from './render.js?v=3';
 
 const $=(id)=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safeId=value=>Number.isSafeInteger(Number(value))?Number(value):0;
 const fixed=(n,d=0)=>Number(n||0).toFixed(d);
-const worker=new Worker(new URL('./worker.js?v=2',import.meta.url),{type:'module'});
+const worker=new Worker(new URL('./worker.js?v=3',import.meta.url),{type:'module'});
 const worldMap=new Habitat($('world'),mapPosition,select);
-let config=DEFAULT, speed=1, paused=false, selected=0, statistic=null, layer='habitat';
+let config=ARCHIPELAGO, speed=1, paused=false, selected=0, statistic=null, layer='habitat';
 let inspectTab='body', metric='population', historical=false, toastTimer, lastChart=[];
 let lastInspectionKey='', lastClusters='';
 const seasons=['Early growing season','Late growing season','Cooling season','Dormant season'];
@@ -180,9 +180,9 @@ function handleWorld(data) {
   config=data.config;selected=0;lastChart=[];lastClusters='';historical=false;statistic=null;
   worldMap.selected=0;
   $('seed-label').textContent=config.seed;
-  $('world-label').textContent=number(config.size)+' × '+number(config.size)+' units';
+  $('world-label').textContent=number(config.size)+' × '+number(config.size)+' units'+(config.terrain==='archipelago'?' · Archipelago':'');
   $('live').disabled=true;$('replay-label').textContent='Live timeline';
-  worldMap.configure(config.size,data.terrain);
+  worldMap.configure(config.size,data.terrain,config.terrain==='archipelago');
   showInspection(null);
 }
 worker.addEventListener('message',({data})=>{
@@ -260,7 +260,7 @@ document.addEventListener('keydown',e=>{
 const form=$('config-form');
 function formConfig(){
   const result=Object.fromEntries(new FormData(form));
-  return {seed:result.seed,size:Number(result.size),population:Number(result.population),hidden:Number(result.hidden),
+  return {seed:result.seed,terrain:result.terrain,size:Number(result.size),population:Number(result.population),hidden:Number(result.hidden),
     mutation:Number(result.mutation)/100,food:Number(result.food)/100,speed:result.speed==='max'?'max':Number(result.speed)};
 }
 function formSummary(){
@@ -269,11 +269,17 @@ function formSummary(){
   $('config-density').textContent=fixed(c.population*10000/c.size**2,2)+' organisms per 10,000 units²';
 }
 $('new').onclick=()=>{
-  const values={...config,mutation:fixed(config.mutation*100,1),food:fixed(config.food*100),speed};
+  const values={terrain:'classic',...config,mutation:fixed(config.mutation*100,1),food:fixed(config.food*100),speed};
   for(const [name,value] of Object.entries(values))form.elements.namedItem(name).value=value;
   formSummary();$('new-dialog').showModal();
 };
 $('random-seed').onclick=()=>{form.elements.seed.value='EXP-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();};
+form.elements.terrain.addEventListener('change',()=>{
+  const preset=form.elements.terrain.value==='archipelago'?ARCHIPELAGO:DEFAULT;
+  form.elements.size.value=preset.size;
+  form.elements.food.value=fixed(preset.food*100);
+  formSummary();
+});
 form.oninput=formSummary;
 form.onsubmit=e=>{
   e.preventDefault();

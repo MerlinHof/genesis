@@ -15,7 +15,7 @@ function fitPixels(canvas) {
   ctx.setTransform(ratio,0,0,ratio,0,0);
   return {ctx,width,height};
 }
-function landscape(terrain) {
+function landscape(terrain,archipelago) {
   const n=768, cell=(i,j)=>terrain[j*GRID+i];
   const canvas=document.createElement('canvas');
   canvas.width=n;canvas.height=n;
@@ -33,10 +33,11 @@ function landscape(terrain) {
     const sheen=Math.sin((x+y*.6)*.18)*Math.sin(y*.13)*2;
     const l=7*grain+contour+ridge*215;
     const shore=clamp((water-.17)/.49);
+    const sea=archipelago ? [13+(1-water)*28,33+(1-water)*46,43+(1-water)*45] : [14+water*7,40+water*21,43+water*22];
     const scene=[
-      mix(27+fert*37+height*11,14+water*7,shore),
-      mix(40+fert*43+height*5,40+water*21,shore),
-      mix(30+fert*18+height*4,43+water*22,shore),
+      mix(27+fert*37+height*11,sea[0],shore),
+      mix(40+fert*43+height*5,sea[1],shore),
+      mix(30+fert*18+height*4,sea[2],shore),
     ];
     const k=(y*n+x)*4;
     for(let c=0;c<3;c++) data.data[k+c]=scene[c]+l+sheen;
@@ -62,13 +63,13 @@ export class Habitat {
       this.zoomAt(Math.exp(-e.deltaY*.0012),e.offsetX,e.offsetY);
     },{passive:false});
   }
-  configure(size,terrain) {
-    this.size=size;this.terrain=landscape(terrain);
+  configure(size,terrain,archipelago) {
+    this.size=size;this.archipelago=archipelago;this.terrain=landscape(terrain,archipelago);
     this.frame=null;this.inspection=null;this.reset();
   }
   reset() {
     this.zoom=1;this.x=this.size/2;this.y=this.size/2;
-    this.follow=false;this.fit='cover';this.dirty=true;
+    this.follow=false;this.fit=this.archipelago?'contain':'cover';this.dirty=true;
   }
   projection(){
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;

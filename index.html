@@ -7,8 +7,8 @@
   <meta name="description" content="A live observatory for open-ended artificial evolution. Seed a world and watch its inhabitants evolve.">
   <title>GENESIS · Artificial Life Observatory</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script type="module" src="app.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script type="module" src="app.js?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -115,6 +115,7 @@
       <div class="dialog-head"><div><p class="eyebrow">EXPERIMENT CONFIGURATION</p><h2>Seed a new world</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
       <div class="fields">
         <label class="seed-field">Seed<div><input name="seed" aria-label="Seed" maxlength="80" required><button type="button" id="random-seed" class="button">Randomize</button></div></label>
+        <label>Terrain<select name="terrain"><option value="archipelago">Archipelago</option><option value="classic">Classic river valley</option></select></label>
         <label>World dimensions<select name="size"><option value="1024">1,024 × 1,024</option><option value="2048">2,048 × 2,048</option><option value="4096">4,096 × 4,096</option></select></label>
         <label>Founding population<input name="population" type="number" min="0" max="2000" required></label>
         <label>Hidden neurons per founder<input name="hidden" type="number" min="0" max="24" required></label>

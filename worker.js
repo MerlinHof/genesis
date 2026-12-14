@@ -1,6 +1,6 @@
-import {World,HZ,DEFAULT} from './world.js?v=2';
+import {World,HZ,ARCHIPELAGO} from './world.js?v=3';
 
-let world=new World(DEFAULT);
+let world=new World(ARCHIPELAGO);
 let running=true, speed=1, selected=0, compare=0, replay=-1;
 let last=performance.now(), lastFrame=0, lastStats=0, balance=0;
 let rateAt=last, rateTick=0, rate=0;
