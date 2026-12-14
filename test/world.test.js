@@ -87,3 +87,43 @@ test('archipelago starts on four separate islands with passable water between th
   assert.ok(organism.e>0);
   assert.equal(World.restore(JSON.parse(JSON.stringify(world.save()))).config.terrain,'archipelago');
 });
+
+test('archipelago growth is shared by crowded plants and mature vegetation consumes energy',()=>{
+  const config={terrain:'archipelago',size:1024,population:0};
+  const solo=new World(config), crowded=new World(config);
+  const template=solo.plants[0];
+  const plant={...template,e:template.cap*.25};
+  solo.plants=[{...plant}];
+  crowded.plants=[{...plant},{...plant}];
+  advance(solo,120);
+  advance(crowded,120);
+  assert.ok(crowded.plants[0].e<solo.plants[0].e);
+  solo.plants[0].e=plant.cap;
+  solo.step();
+  assert.ok(solo.plants[0].e<plant.cap);
+});
+
+test('one open root patch cannot admit overlapping seed cohorts in the same tick',()=>{
+  const world=new World({terrain:'archipelago',size:1024,population:0});
+  const candidates=new Map();
+  let pair;
+  for(let i=0;i<world.terrain.length&&!pair;i++){
+    const tile=world.terrain[i];
+    if(!tile.island||tile.nutrient<=.25||tile.fert>=.67)continue;
+    const x=(i%96+.5)*world.size/96,y=(Math.floor(i/96)+.5)*world.size/96;
+    const patch=world.rootPatch(x,y);
+    const first=candidates.get(patch);
+    if(!first)candidates.set(patch,[x,y]);
+    else if(Math.hypot(x-first[0],y-first[1])>15)pair=[first,[x,y]];
+  }
+  assert.ok(pair);
+  world.plants=[];
+  for(const [x,y] of pair){
+    const seed=world.object(4,x,y,3.7,3.8);
+    seed.germinate=0; seed.variant=0;
+    world.matter.push(seed);
+  }
+  world.step();
+  assert.equal(world.plants.length,1);
+  assert.equal(world.matter.filter(o=>o.kind===4).length,1);
+});

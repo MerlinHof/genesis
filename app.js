@@ -1,13 +1,13 @@
-import {ARCHIPELAGO,DEFAULT,HZ,DAY} from './world.js?v=3';
+import {ARCHIPELAGO,DEFAULT,HZ,DAY} from './world.js?v=4';
 import {BODY,INPUTS,OUTPUTS,clamp} from './brain.js';
-import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor,signalTrace} from './render.js?v=3';
+import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor,signalTrace} from './render.js?v=4';
 
 const $=(id)=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safeId=value=>Number.isSafeInteger(Number(value))?Number(value):0;
 const fixed=(n,d=0)=>Number(n||0).toFixed(d);
-const worker=new Worker(new URL('./worker.js?v=3',import.meta.url),{type:'module'});
+const worker=new Worker(new URL('./worker.js?v=4',import.meta.url),{type:'module'});
 const worldMap=new Habitat($('world'),mapPosition,select);
 let config=ARCHIPELAGO, speed=1, paused=false, selected=0, statistic=null, layer='habitat';
 let inspectTab='body', metric='population', historical=false, toastTimer, lastChart=[];

@@ -6,6 +6,9 @@ const ISLANDS = [[.25,.25,.225,.213],[.74,.26,.220,.213],[.25,.74,.217,.227],[.7
 const BANKS = [[0,1],[0,2],[1,3],[2,3]];
 const PLANT_DENSITY = .82;
 const PLANT_REGEN = .78;
+const ROOT_PATCH_SIZE = 48;
+const PLANT_MAINTENANCE = .0006;
+const PLANT_RESPIRATION = .00017;
 export const HZ = 20;
 export const DAY = 600;
 const TAU = Math.PI*2;
@@ -74,6 +77,8 @@ export class World {
     this.candidates=[]; this.contacts=[];
     this.rayX=new Float64Array(RAYS); this.rayY=new Float64Array(RAYS);
     this.terrain=this.makeTerrain();
+    this.rootPatchWidth=Math.ceil(this.size/ROOT_PATCH_SIZE);
+    this.rootCounts=new Uint32Array(this.rootPatchWidth**2);
     const scale=this.size/2048;
     const islands=this.config.terrain==='archipelago';
     for (let i=0;i<Math.round(2650*scale**2*(islands?PLANT_DENSITY:1));i++) {
@@ -370,6 +375,11 @@ export class World {
     if(this.events.length>80) this.events.shift();
   }
 
+  rootPatch(x,y) {
+    return Math.min(this.rootPatchWidth-1,Math.floor(y/ROOT_PATCH_SIZE))*this.rootPatchWidth+
+      Math.min(this.rootPatchWidth-1,Math.floor(x/ROOT_PATCH_SIZE));
+  }
+
   dynamics() {
     for(let pass=0;pass<2;pass++) {
       this.bonds=this.bonds.filter(link=>{
@@ -393,9 +403,15 @@ export class World {
       }
       if(o.kind===4 && !o.carrier && o.e>2 && this.tick>=o.germinate) {
         const tile=this.cell(o.x,o.y);
-        if(tile.wet<.6 && (this.config.terrain!=='archipelago'||tile.island) && tile.nutrient>.25 && !this.senseGrid.nearby(o.x,o.y,15,this.candidates).some(p=>p.kind<2&&dist2(p,o)<120)) {
+        const islands=this.config.terrain==='archipelago';
+        const rootPatch=this.rootPatch(o.x,o.y);
+        const rootSpace=tile.fert>.67?2:1;
+        if(tile.wet<.6 && (!islands || (tile.island && this.rootCounts[rootPatch]<rootSpace)) &&
+           tile.nutrient>.25 && !this.senseGrid.nearby(o.x,o.y,15,this.candidates).some(p=>p.kind<2&&dist2(p,o)<120)) {
           const kind=o.variant;
-          this.plants.push({kind,x:o.x,y:o.y,r:7,e:o.e,c:COLORS[kind],cap:22+tile.fert*14});
+          const seedling={kind,x:o.x,y:o.y,r:7,e:o.e,c:COLORS[kind],cap:22+tile.fert*14};
+          this.plants.push(seedling);
+          if(islands){this.rootCounts[rootPatch]++;this.senseGrid.add(seedling);}
           o.dead=true; tile.nutrient-=.08;
         } else if(this.tick-o.germinate>1300) o.kind=3;
       }
@@ -406,16 +422,29 @@ export class World {
   step() {
     this.tick++;
     const [light,season]=this.sun();
-    const regeneration=this.config.terrain==='archipelago'?PLANT_REGEN:1;
+    const islands=this.config.terrain==='archipelago';
+    const regeneration=islands?PLANT_REGEN:1;
+    if(islands){
+      this.rootCounts.fill(0);
+      for(const p of this.plants)this.rootCounts[this.rootPatch(p.x,p.y)]++;
+    }
     this.objects=new Map([...this.stones,...this.matter].map(o=>[o.id,o]));
     this.senseGrid.clear(); this.contactGrid.clear();
+    const seedThreshold=islands?.70:.86;
+    const seedProbability=islands?.0012:.0019;
+    let survivingPlants=0;
     for(const p of this.plants) {
       const tile=this.cell(p.x,p.y);
+      const neighbours=islands?this.rootCounts[this.rootPatch(p.x,p.y)]-1:0;
+      const crowding=1+neighbours*.16;
       const growth=regeneration*(p.kind===0?.066:.050)*light*(p.kind===0?season:1.13-season*.35)*
-        (.36+tile.nutrient)*tile.fert*Math.max(0,1-p.e/p.cap);
-      p.e+=growth;
+        (.36+tile.nutrient)*tile.fert*Math.max(0,1-p.e/p.cap)/crowding;
+      const maintenance=islands?(PLANT_MAINTENANCE+p.e*PLANT_RESPIRATION*clamp((p.e/p.cap-.30)/.45)):0;
+      p.e=Math.max(0,p.e+growth-maintenance);
       tile.nutrient=clamp(tile.nutrient+(tile.fert*.62-tile.nutrient)*.00034-growth*.001);
-      if(p.e>p.cap*.86 && this.tick%25===0 && this.random()<.0019) {
+      if(islands && p.e<=.02 && growth<maintenance)continue;
+      this.plants[survivingPlants++]=p;
+      if(p.e>p.cap*seedThreshold && this.tick%25===0 && this.random()<seedProbability) {
         const angle=this.random()*TAU, reach=14+this.random()*30;
         const seed=this.object(4,clamp(p.x+Math.cos(angle)*reach,3,this.size-3),clamp(p.y+Math.sin(angle)*reach,3,this.size-3),3.7,3.8);
         seed.germinate=this.tick+300+this.random()*650; seed.variant=p.kind;
@@ -424,6 +453,7 @@ export class World {
       }
       this.senseGrid.add(p); this.contactGrid.add(p);
     }
+    this.plants.length=survivingPlants;
     for(const o of this.objects.values()) { this.senseGrid.add(o); this.contactGrid.add(o); }
     for(const a of this.creatures) this.senseGrid.add(a);
     for(const a of this.creatures) { this.sense(a); think(a); }

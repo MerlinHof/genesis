@@ -1,4 +1,4 @@
-import {World,HZ,ARCHIPELAGO} from './world.js?v=3';
+import {World,HZ,ARCHIPELAGO} from './world.js?v=4';
 
 let world=new World(ARCHIPELAGO);
 let running=true, speed=1, selected=0, compare=0, replay=-1;
