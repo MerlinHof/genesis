@@ -1,6 +1,6 @@
 import {DEFAULT,HZ,DAY} from './world.js';
 import {BODY,INPUTS,OUTPUTS,clamp} from './brain.js';
-import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor} from './render.js';
+import {Habitat,chart,brainDiagram,SERIES,number,compact,color,clusterColor,signalTrace} from './render.js';
 
 const $=(id)=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
@@ -69,6 +69,7 @@ function setLayer(value) {
 function returnLive() {
   historical=false;worldMap.inspection=statistic?.inspection;worldMap.dirty=true;send('replay',{index:-1});
   $('replay').value=$('replay').max;$('live').disabled=true;$('replay-label').textContent='Live timeline';
+  if(statistic?.inspection)showInspection(statistic.inspection,true);
   setSpeed(speed,false);updatePlayback();
 }
 function showStats(stats) {
@@ -105,7 +106,7 @@ const units=['Body radius','Muscle efficiency','Plant digestion','Armor','Red pi
 function showInspection(information,force=false) {
   $('idle').hidden=!!information;$('organism').hidden=!information;$('clear').hidden=!information;
   if(!information){worldMap.inspection=null;worldMap.dirty=true;return;}
-  const {record,live,ancestry,cluster}=information;
+  const {record,live,ancestry,comparison,cluster}=information;
   worldMap.inspection=historical?null:information;worldMap.brain=inspectTab==='brain';worldMap.dirty=true;
   $('specimen-name').textContent='Organism #'+record.id;
   $('specimen-meta').textContent='Generation '+record.generation+' · '+(live?(cluster?'Cluster '+cluster:'Alive'):(record.cause??'Deceased'));
@@ -113,24 +114,27 @@ function showInspection(information,force=false) {
   $('track').disabled=!live||historical;
   const detail=$('specimen-detail');
   const g=record.genome.body;
-  const key=record.id+':'+inspectTab+':'+record.died+':'+record.children.length;
+  const key=record.id+':'+inspectTab+':'+record.died+':'+record.children.length+':'+comparison?.id+':'+historical;
   if(!force && key===lastInspectionKey && (inspectTab==='genome'||inspectTab==='ancestry')) return;
   lastInspectionKey=key;
+  const replayNote=historical?'<p class="heading-note">Inspector readings are from the current world.</p>':'';
   if(inspectTab==='body') {
     const age=(record.died??statistic.tick)-record.born;
     const diet=live?.diet??record.diet??[0,0];
     const emission=live?.signals??[0,0,0],reception=live?.received??[0,0,0];
-    detail.innerHTML=reading('Energy',live?fixed(live.e,1)+' / '+fixed(g.storage):'—',live?.e/g.storage)+
+    detail.innerHTML=replayNote+reading('Energy',live?fixed(live.e,1)+' / '+fixed(g.storage):'—',live?.e/g.storage)+
       reading('Health',live?fixed(live.hp*100)+'%':'Deceased',live?.hp??0)+
       reading('Age',fixed(age/HZ,1)+' s')+reading('Biomass',live?fixed(live.mass,1):'—')+
       reading('Energy spent',fixed(live?.spent??record.spent,1))+
       reading('Plant matter consumed',fixed(diet[0],1))+reading('Other organic matter consumed',fixed(diet[1],1))+
       reading('Object interactions',number(live?.interactions??record.interactions??0))+
       reading('Emitted A / B / C',emission.map(n=>fixed(n,2)).join(' / '))+
-      reading('Received A / B / C',reception.map(n=>fixed(n,2)).join(' / '));
+      reading('Received A / B / C',reception.map(n=>fixed(n,2)).join(' / '))+
+      '<p class="heading-note">Recent signals · Solid emitted · Dotted received</p><canvas id="signal-trace" aria-label="Recent signal history"></canvas><div class="trace-key"><span>A</span><span>B</span><span>C</span></div>';
+    signalTrace($('signal-trace'),live?.telemetry??record.telemetry??[]);
   }
   if(inspectTab==='brain') {
-    if(!$('neural')||force) detail.innerHTML='<canvas id="neural" aria-label="Neural network activity"></canvas><p class="heading-note">72 inputs · Green excitatory · Amber inhibitory</p><div id="outputs"></div>';
+    if(!$('neural')||force) detail.innerHTML=replayNote+'<canvas id="neural" aria-label="Neural network activity"></canvas><p class="heading-note">72 inputs · Green excitatory · Amber inhibitory</p><div id="outputs"></div>';
     brainDiagram($('neural'),information);
     const sensory=live?.activity?.slice(0,INPUTS);
     const rayHits=sensory?.slice(0,48).filter((value,i)=>i%4===0&&value>0).length;
@@ -141,11 +145,24 @@ function showInspection(information,force=false) {
   if(inspectTab==='genome') {
     const changes={};
     for(const entry of record.mutations) changes[entry]=(changes[entry]??0)+1;
-    detail.innerHTML=reading('Hidden neurons',g&&record.genome.nodes.length-OUTPUTS.length)+reading('Synapses',record.genome.links.length)+
+    const base=comparison?.genome;
+    const ancestryChoices=ancestry.slice(1).map(a=>'<option value="'+safeId(a.id)+'"'+(a.id===comparison?.id?' selected':'')+'>Organism #'+safeId(a.id)+' · Gen '+number(a.generation)+'</option>').join('');
+    const delta=(current,previous,digits=0)=>{
+      const difference=current-previous;
+      return Math.abs(difference)<10**(-digits)/2?'': ' ('+(difference>0?'+':'')+fixed(difference,digits)+')';
+    };
+    const differences=base ? '<label class="compare-field">Compare with ancestor<select id="compare-genome">'+ancestryChoices+'</select></label><p class="heading-note">Values in parentheses show change from the ancestor.</p>':'';
+    detail.innerHTML=differences+reading('Hidden neurons',String(record.genome.nodes.length-OUTPUTS.length)+(base?delta(record.genome.nodes.length,base.nodes.length):''))+
+      reading('Synapses',String(record.genome.links.length)+(base?delta(record.genome.links.length,base.links.length):''))+
       '<p class="heading-note">'+(record.parent?'Inherited mutations':'Random founder genome')+'</p>'+
       (Object.entries(changes).map(([name,value])=>reading(name,value)).join('')||(record.parent?'<p class="heading-note">No recorded changes</p>':''))+
       '<p class="heading-note">Body genes</p>'+
-      Object.keys(BODY).map((name,i)=>reading(units[i],name==='mutation'?fixed(g[name]*100,1)+'%':fixed(g[name],name==='plasticity'?4:2))).join('');
+      Object.keys(BODY).map((name,i)=>{
+        const multiplier=name==='mutation'?100:1, digits=name==='mutation'?1:name==='plasticity'?4:2;
+        const value=fixed(g[name]*multiplier,digits)+(name==='mutation'?'%':'');
+        return reading(units[i],value+(base?delta(g[name]*multiplier,base.body[name]*multiplier,digits):''));
+      }).join('');
+    $('compare-genome')?.addEventListener('change',e=>send('compare',{id:safeId(e.target.value)}));
   }
   if(inspectTab==='ancestry') {
     const row=(id,label)=>'<button class="lineage-row" data-id="'+safeId(id)+'">#'+safeId(id)+' <span>'+escape(label)+'</span></button>';

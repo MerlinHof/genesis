@@ -58,7 +58,7 @@
             <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
             <button id="fit" aria-label="Fit world" title="Fit world">⌗</button>
           </div>
-          <div id="headless" class="empty canvas-empty" hidden><div class="empty-glyph">◌</div><strong>Headless computation</strong><p>The worker is running without live map rendering.</p><button id="observe" class="button">Resume observation</button></div>
+          <div id="headless" class="empty canvas-empty" hidden><div class="empty-glyph">◌</div><strong>Headless computation</strong><p>Live map rendering is disabled at maximum speed.</p><button id="observe" class="button">Resume observation</button></div>
           <div class="map-scale"><span id="scale">250</span> u <i></i></div>
         </div>
         <div class="transport">
@@ -114,7 +114,7 @@
     <form id="config-form">
       <div class="dialog-head"><div><p class="eyebrow">EXPERIMENT CONFIGURATION</p><h2>Seed a new world</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
       <div class="fields">
-        <label class="seed-field">Seed<div><input name="seed" maxlength="80" required><button type="button" id="random-seed" class="button">Randomize</button></div></label>
+        <label class="seed-field">Seed<div><input name="seed" aria-label="Seed" maxlength="80" required><button type="button" id="random-seed" class="button">Randomize</button></div></label>
         <label>World dimensions<select name="size"><option value="1024">1,024 × 1,024</option><option value="2048">2,048 × 2,048</option><option value="4096">4,096 × 4,096</option></select></label>
         <label>Founding population<input name="population" type="number" min="0" max="2000" required></label>
         <label>Hidden neurons per founder<input name="hidden" type="number" min="0" max="24" required></label>

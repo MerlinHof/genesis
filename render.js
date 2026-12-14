@@ -300,3 +300,28 @@ export function brainDiagram(canvas, inspection) {
   }
   ctx.globalAlpha=1;
 }
+
+export function signalTrace(canvas,samples) {
+  const {ctx,width,height}=fitPixels(canvas);
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle='#111814';ctx.fillRect(0,0,width,height);
+  ctx.strokeStyle='#354237';ctx.beginPath();
+  for(const fraction of [.1,.5,.9]){
+    ctx.moveTo(6,height*fraction);ctx.lineTo(width-6,height*fraction);
+  }
+  ctx.stroke();
+  if(samples.length<2)return;
+  ['#addd9a','#86c9ce','#efb88b'].forEach((col,channel)=>{
+    for(let received=0;received<2;received++){
+      ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.setLineDash(received?[2,3]:[]);
+      ctx.beginPath();
+      samples.forEach((s,i)=>{
+        const x=6+(width-12)*i/(samples.length-1);
+        const y=height*.9-clamp(s[1+channel+received*3])*height*.8;
+        if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+      });
+      ctx.stroke();
+    }
+  });
+  ctx.setLineDash([]);
+}

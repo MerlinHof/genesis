@@ -131,7 +131,7 @@ export class World {
       id,kind:5,x,y,r:size,vx:0,vy:0,angle:this.random()*TAU,
       e:energy,hp:1,pain:0,touch:0,mass:biomass ?? size*2.7,
       held:0,c:[red,green,blue],signals:[0,0,0],emitted:[0,0,0],received:[0,0,0],
-      generation,genome,trail:[],diet:[0,0],spent:0,interactions:0,
+      generation,genome,trail:[],telemetry:[],diet:[0,0],spent:0,interactions:0,
       ...brainState(genome),
     };
     creature.r=Math.min(size,Math.sqrt(creature.mass)*1.65);
@@ -400,11 +400,14 @@ export class World {
       if(this.tick%8===0) {
         a.trail.push([a.x,a.y]);
         if(a.trail.length>80) a.trail.shift();
+        a.telemetry ??= [];
+        a.telemetry.push([this.tick,...a.emitted,...a.received,a.activity[INPUTS],a.activity[INPUTS+1]]);
+        if(a.telemetry.length>80) a.telemetry.shift();
       }
       if(a.hp>0 && a.e>0) return true;
       const record=this.archive[a.id];
       record.died=this.tick; record.cause=a.hp<=0?'Injury':'Energy depleted';
-      record.diet=a.diet; record.spent=a.spent; record.interactions=a.interactions;
+      record.diet=a.diet; record.spent=a.spent; record.interactions=a.interactions; record.telemetry=a.telemetry;
       const held=this.objects.get(a.held);
       if(held) held.carrier=0;
       this.matter.push(this.object(3,a.x,a.y,a.r*.86,a.mass*.82+Math.max(0,a.e)*.83));
@@ -479,7 +482,7 @@ export class World {
     if(this.recordings.length>48) this.recordings.shift();
   }
 
-  inspect(id) {
+  inspect(id, compareId=0) {
     const record=this.archive[id];
     if(!record) return null;
     const a=this.creatures.find(a=>a.id===id);
@@ -489,10 +492,12 @@ export class World {
       ancestry.push({id:next.id,generation:next.generation,born:next.born,died:next.died});
       next=this.archive[next.parent];
     }
-    return {record,ancestry,cluster:this.analysis.membership[id]??0,live:a?{
+    const ancestor=ancestry.find(a=>a.id===compareId || (!compareId&&a.id===record.parent));
+    const comparison=ancestor ? this.archive[ancestor.id]:null;
+    return {record,ancestry,comparison,cluster:this.analysis.membership[id]??0,live:a?{
       x:a.x,y:a.y,r:a.r,angle:a.angle,e:a.e,hp:a.hp,mass:a.mass,col:a.c,trail:a.trail,
       activity:[...a.activity],memory:[...a.memory],signals:a.emitted,received:a.received,
-      diet:a.diet,spent:a.spent,interactions:a.interactions,held:a.held,
+      diet:a.diet,spent:a.spent,interactions:a.interactions,held:a.held,telemetry:a.telemetry,
     }:null};
   }
 

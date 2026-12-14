@@ -1,7 +1,7 @@
 import {World,HZ,DEFAULT} from './world.js';
 
 let world=new World(DEFAULT);
-let running=true, speed=1, selected=0, layer='habitat', replay=-1;
+let running=true, speed=1, selected=0, compare=0, replay=-1;
 let last=performance.now(), lastFrame=0, lastStats=0, balance=0;
 let rateAt=last, rateTick=0, rate=0;
 let lastGood=world;
@@ -18,7 +18,7 @@ function sendStats() {
     tick:world.tick,population:world.creatures.length,generation:world.epoch,rate,
     history:world.history,totals:world.totals,groups:world.analysis.groups.slice(0,20),
     groupCount:world.analysis.groups.length,events:world.events.slice(-10),
-    recordings:world.recordings.map(f=>f.tick), inspection:selected?world.inspect(selected):null,
+    recordings:world.recordings.map(f=>f.tick), inspection:selected?world.inspect(selected,compare):null,
   }});
 }
 function announce() {
@@ -36,8 +36,8 @@ self.onmessage=({data})=>{
       case 'save': postMessage({type:'save',target:data.target,world:world.save()}); break;
       case 'pause': running=!data.paused; balance=0; break;
       case 'speed': speed=data.speed; balance=0; if(speed!=='max') sendFrame(); break;
-      case 'layer': layer=data.layer; if(layer!=='headless') sendFrame(); break;
-      case 'inspect': selected=data.id; sendStats(); break;
+      case 'inspect': selected=data.id; compare=0; sendStats(); break;
+      case 'compare': compare=data.id; sendStats(); break;
       case 'step': if(!running&&replay<0) {world.step(); sendFrame(); sendStats();} break;
       case 'replay': replay=Number(data.index); if(replay>=0) running=false; sendFrame(); break;
     }
@@ -58,6 +58,6 @@ setInterval(()=>{
   }
   last=now;
   if(now-rateAt>=1000) {rate=(world.tick-rateTick)*1000/(now-rateAt);rateTick=world.tick;rateAt=now;}
-  if(running&&replay<0&&speed!=='max'&&layer!=='headless'&&now-lastFrame>=40) {sendFrame();lastFrame=now;}
+  if(running&&replay<0&&speed!=='max'&&now-lastFrame>=40) {sendFrame();lastFrame=now;}
   if(now-lastStats>=550){sendStats();lastStats=now;}
 },12);
