@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101413">
+  <meta name="description" content="A live observatory for open-ended artificial evolution. Seed a world and watch its inhabitants evolve.">
+  <title>GENESIS · Artificial Life Observatory</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Genesis home">
+      <img src="icon.svg" alt="" width="34" height="34">
+      <span>GENESIS<small>ARTIFICIAL LIFE OBSERVATORY</small></span>
+    </a>
+    <div class="top-actions">
+      <a class="button subtle repo" href="https://github.com/MerlinHof/genesis" target="_blank" rel="noopener">Source ↗</a>
+      <button id="saves" class="button">World files</button>
+      <button id="new" class="button primary"><span aria-hidden="true">＋</span> New world</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow"><span class="live-dot"></span><span id="experiment">LIVE EXPERIMENT</span></p>
+        <h1>World observatory</h1>
+      </div>
+      <div class="world-meta"><strong id="seed-label">GENESIS-01</strong><span id="world-label">2,048 × 2,048 units</span></div>
+    </div>
+
+    <section class="metrics" aria-label="World statistics">
+      <article><span>Population</span><strong id="population">—</strong><small id="population-caption">Living organisms</small></article>
+      <article><span>Genetic clusters</span><strong id="clusters">—</strong><small>Estimated from genomes</small></article>
+      <article><span>Deepest generation</span><strong id="generation">—</strong><small>From the founding population</small></article>
+      <article><span>World time</span><strong id="day">—</strong><small id="season">Season cycle</small></article>
+    </section>
+
+    <div class="workspace">
+      <section class="panel habitat" aria-label="World view">
+        <div class="panel-head">
+          <div class="title-line"><span class="section-icon" aria-hidden="true">◉</span><h2>Ecosystem</h2></div>
+          <div class="tabs layers" aria-label="Map layers">
+            <button type="button" class="active" data-layer="habitat">Habitat</button>
+            <button type="button" data-layer="genetics">Genetics</button>
+            <button type="button" data-layer="signals">Signals</button>
+            <button type="button" data-layer="density">Density</button>
+          </div>
+        </div>
+        <div class="viewport">
+          <canvas id="world" aria-label="Live world map"></canvas>
+          <div class="map-float"><span id="coords">WORLD ORIGIN</span><span id="rate">0 ticks/s</span></div>
+          <div class="map-tools">
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="fit" aria-label="Fit world" title="Fit world">⌗</button>
+          </div>
+          <div id="headless" class="empty canvas-empty" hidden><div class="empty-glyph">◌</div><strong>Headless computation</strong><p>The worker is running without live map rendering.</p><button id="observe" class="button">Resume observation</button></div>
+          <div class="map-scale"><span id="scale">250</span> u <i></i></div>
+        </div>
+        <div class="transport">
+          <div class="playback">
+            <button id="play" class="button play" title="Pause (Space)" aria-label="Pause">Ⅱ</button>
+            <button id="step" class="button" title="Advance one tick" aria-label="Advance one tick" disabled>▸│</button>
+            <div class="tabs speeds" aria-label="Simulation speed">
+              <button data-speed="1" class="active">1×</button><button data-speed="10">10×</button><button data-speed="100">100×</button><button data-speed="max">Max</button>
+            </div>
+          </div>
+          <div class="legend" id="legend"><span><i class="organism"></i> Organism</span><span><i class="plant"></i> Vegetation</span><span><i class="stone"></i> Stone</span></div>
+        </div>
+      </section>
+
+      <aside class="panel inspection" aria-label="Organism inspector">
+        <div class="panel-head"><div class="title-line"><span class="section-icon" aria-hidden="true">⌖</span><h2>Organism inspector</h2></div><button id="clear" class="icon-button" aria-label="Clear selection" hidden>×</button></div>
+        <div id="idle" class="empty inspector-empty">
+          <div class="scope" aria-hidden="true"><i></i><b></b><span></span></div>
+          <strong>No organism selected</strong>
+          <p>Pick an organism on the map to inspect its senses, neural activity, and ancestry.</p>
+          <button id="pick" class="button">Select an organism</button>
+        </div>
+        <div id="organism" hidden>
+          <div class="specimen"><div id="specimen-color"></div><div><h3 id="specimen-name">Organism</h3><span id="specimen-meta"></span></div><button id="track" class="button">Follow</button></div>
+          <div class="tabs specimen-tabs" aria-label="Organism data">
+            <button data-inspect="body" class="active">Body</button><button data-inspect="brain">Brain</button><button data-inspect="genome">Genome</button><button data-inspect="ancestry">Ancestry</button>
+          </div>
+          <div id="specimen-detail"></div>
+        </div>
+      </aside>
+
+      <section class="panel charts" aria-label="Ecosystem history">
+        <div class="panel-head">
+          <div class="title-line"><span class="section-icon" aria-hidden="true">⌁</span><h2>Ecosystem history</h2></div>
+          <div class="tabs" aria-label="Chart metric"><button data-chart="population" class="active">Population</button><button data-chart="energy">Energy</button><button data-chart="signals">Signals</button></div>
+        </div>
+        <div id="chart-key" class="chart-key"></div>
+        <div class="chart-area"><canvas id="chart" aria-label="Historical time series"></canvas><output id="chart-tip" hidden></output></div>
+        <div class="recording"><button id="live" class="button" disabled>Return live</button><input id="replay" type="range" min="0" max="0" value="0" aria-label="Historical recording" disabled><span id="replay-label">Live timeline</span></div>
+      </section>
+
+      <section class="panel activity" aria-label="Ecological activity">
+        <div class="panel-head"><div class="title-line"><span class="section-icon" aria-hidden="true">∿</span><h2>Ecological activity</h2></div></div>
+        <div id="activity-grid" class="activity-grid"></div>
+        <div class="cluster-head"><h3>Genetic clusters</h3><span>Living organisms</span></div>
+        <div id="cluster-list" class="cluster-list"></div>
+      </section>
+    </div>
+    <footer><span>GENESIS · Artificial life simulator</span><span>Drag to pan · Scroll to zoom · Space to pause</span></footer>
+  </main>
+
+  <dialog id="new-dialog">
+    <form id="config-form">
+      <div class="dialog-head"><div><p class="eyebrow">EXPERIMENT CONFIGURATION</p><h2>Seed a new world</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+      <div class="fields">
+        <label class="seed-field">Seed<div><input name="seed" maxlength="80" required><button type="button" id="random-seed" class="button">Randomize</button></div></label>
+        <label>World dimensions<select name="size"><option value="1024">1,024 × 1,024</option><option value="2048">2,048 × 2,048</option><option value="4096">4,096 × 4,096</option></select></label>
+        <label>Founding population<input name="population" type="number" min="0" max="2000" required></label>
+        <label>Hidden neurons per founder<input name="hidden" type="number" min="0" max="24" required></label>
+        <label>Per-gene mutation (%)<input name="mutation" type="number" min=".5" max="25" step=".1" required></label>
+        <label>Initial food abundance (%)<input name="food" type="number" min="0" max="100" step="1" required></label>
+        <label>Requested speed<select name="speed"><option value="1">1× · Observation</option><option value="10">10× · Ecosystem development</option><option value="100">100× · Evolution experiment</option><option value="max">Maximum · Headless computation</option></select></label>
+      </div>
+      <div class="config-summary"><span id="config-neurons"></span><span id="config-density"></span></div>
+      <div class="dialog-actions"><button type="button" id="copy-config" class="button">Copy configuration</button><button type="submit" class="button primary">Start experiment</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="files-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">EXPERIMENT CHECKPOINTS</p><h2>World files</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+    <p>Save the world, including its genomes, terrain, and simulation state, and resume it later.</p>
+    <div class="file-actions">
+      <button id="save-local" class="button primary">Save checkpoint</button><button id="load-local" class="button">Load checkpoint</button>
+      <button id="download" class="button">Export world</button><button id="upload" class="button">Import world</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

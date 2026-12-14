@@ -1,0 +1,1 @@
+{"name":"genesis-observatory","private":true,"type":"module","scripts":{"test":"node --test","experiment":"node experiment.js"}}
