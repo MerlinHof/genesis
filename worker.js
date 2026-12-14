@@ -1,4 +1,4 @@
-import {World,HZ,DEFAULT} from './world.js';
+import {World,HZ,DEFAULT} from './world.js?v=2';
 
 let world=new World(DEFAULT);
 let running=true, speed=1, selected=0, compare=0, replay=-1;
